@@ -22,6 +22,7 @@ export default function Settings() {
   const [notifyMsg, setNotifyMsg] = useState(null);
   const [apiTokens, setApiTokens] = useState([]);
   const [newTokenLabel, setNewTokenLabel] = useState('');
+  const [newTokenCanEdit, setNewTokenCanEdit] = useState(false);
 
   function load() {
     api.getSettings().then(setSettings);
@@ -105,8 +106,14 @@ export default function Settings() {
 
   async function handleCreateToken(e) {
     e.preventDefault();
-    await api.createApiToken(newTokenLabel || null);
+    await api.createApiToken(newTokenLabel || null, newTokenCanEdit);
     setNewTokenLabel('');
+    setNewTokenCanEdit(false);
+    api.listApiTokens().then(setApiTokens);
+  }
+
+  async function handleToggleTokenEdit(tok) {
+    await api.updateApiToken(tok.id, { can_edit_decks: !tok.can_edit_decks });
     api.listApiTokens().then(setApiTokens);
   }
 
@@ -201,18 +208,21 @@ export default function Settings() {
       <section className="panel">
         <h2>Personal API Token</h2>
         <p className="hint-text">
-          A read-only token for your own scripts/dashboards outside the browser — no login required, just an
-          Authorization header. Scoped to your own account only. Anyone holding a token can read (not modify) your
-          collection, so treat it like a password. Example: <code>curl -H "Authorization: Bearer &lt;token&gt;" {window.location.origin}/api/v1/cards</code>
+          A token for your own scripts/dashboards outside the browser — no login required, just an
+          Authorization header. Scoped to your own account only. Tokens are read-only unless you tick "Can edit decks",
+          which lets the token replace your decks' cards (for a deck builder that syncs back) and add wanted cards for
+          cards a deck uses that you don't own. Anyone holding a token can do what it allows, so treat it like a password. Example: <code>curl -H "Authorization: Bearer &lt;token&gt;" {window.location.origin}/api/v1/cards</code>
         </p>
         {apiTokens.length > 0 && (
           <table className="simple-table">
-            <thead><tr><th>Label</th><th>Token</th><th>Created</th><th>Last Used</th><th></th></tr></thead>
+            <thead><tr><th>Label</th><th>Token</th><th>Can edit decks</th><th>Created</th><th>Last Used</th><th></th></tr></thead>
             <tbody>
               {apiTokens.map((tok) => (
                 <tr key={tok.id}>
                   <td>{tok.label || '—'}</td>
                   <td><code>{tok.token}</code></td>
+                  <td><input type="checkbox" checked={!!tok.can_edit_decks} onChange={() => handleToggleTokenEdit(tok)}
+                    aria-label={`Let ${tok.label || 'this token'} edit decks`} /></td>
                   <td>{new Date(tok.created_at).toLocaleDateString()}</td>
                   <td>{tok.last_used_at ? new Date(tok.last_used_at).toLocaleString() : 'Never'}</td>
                   <td><button className="btn small danger" onClick={() => handleDeleteToken(tok.id)}>Revoke</button></td>
@@ -223,6 +233,10 @@ export default function Settings() {
         )}
         <form className="cta-row" onSubmit={handleCreateToken} style={{ marginTop: '0.75rem' }}>
           <input placeholder="Label (optional, e.g. 'home dashboard')" value={newTokenLabel} onChange={(e) => setNewTokenLabel(e.target.value)} />
+          <label className="checkbox-label">
+            <input type="checkbox" checked={newTokenCanEdit} onChange={(e) => setNewTokenCanEdit(e.target.checked)} />
+            Can edit decks
+          </label>
           <button className="btn" type="submit">Generate Token</button>
         </form>
       </section>

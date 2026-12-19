@@ -152,7 +152,8 @@ export const api = {
   },
 
   listApiTokens: () => request('/api-tokens'),
-  createApiToken: (label) => request('/api-tokens', { method: 'POST', body: JSON.stringify({ label }) }),
+  createApiToken: (label, canEditDecks = false) => request('/api-tokens', { method: 'POST', body: JSON.stringify({ label, can_edit_decks: canEditDecks }) }),
+  updateApiToken: (id, fields) => request(`/api-tokens/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
   deleteApiToken: (id) => request(`/api-tokens/${id}`, { method: 'DELETE' }),
 
   tradeMatch: (url) => request('/trade-match', { method: 'POST', body: JSON.stringify({ url }) }),
