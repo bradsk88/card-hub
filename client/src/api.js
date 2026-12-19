@@ -114,6 +114,7 @@ export const api = {
   updateDeck: (id, data) => request(`/decks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteDeck: (id) => request(`/decks/${id}`, { method: 'DELETE' }),
   addCardToDeck: (deckId, cardId, quantity = 1) => request(`/decks/${deckId}/cards`, { method: 'POST', body: JSON.stringify({ card_id: cardId, quantity }) }),
+  setDeckCardQuantity: (deckId, deckCardId, quantity) => request(`/decks/${deckId}/cards/${deckCardId}`, { method: 'PATCH', body: JSON.stringify({ quantity }) }),
   removeCardFromDeck: (deckId, deckCardId) => request(`/decks/${deckId}/cards/${deckCardId}`, { method: 'DELETE' }),
 
   listTrades: () => request('/trades'),

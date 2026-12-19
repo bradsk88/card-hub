@@ -78,6 +78,19 @@ router.post('/:id/cards', (req, res) => {
   res.status(201).end();
 });
 
+// Set a card's quantity in the deck; 0 or less removes it.
+router.patch('/:id/cards/:deckCardId', (req, res) => {
+  if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
+  const quantity = Number(req.body.quantity);
+  if (!Number.isInteger(quantity)) return res.status(400).json({ error: 'quantity must be an integer' });
+  const row = db.prepare('SELECT id FROM deck_cards WHERE id = ? AND deck_id = ?').get(req.params.deckCardId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'card not in deck' });
+  if (quantity <= 0) db.prepare('DELETE FROM deck_cards WHERE id = ?').run(row.id);
+  else db.prepare('UPDATE deck_cards SET quantity = ? WHERE id = ?').run(quantity, row.id);
+  db.prepare(`UPDATE decks SET updated_at = datetime('now') WHERE id = ?`).run(req.params.id);
+  res.status(204).end();
+});
+
 router.delete('/:id/cards/:deckCardId', (req, res) => {
   if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
   db.prepare('DELETE FROM deck_cards WHERE id = ? AND deck_id = ?').run(req.params.deckCardId, req.params.id);
