@@ -49,4 +49,21 @@ router.get('/dashboard', (req, res) => {
   res.json(totals);
 });
 
+// Decks with their cards inline: [{ ...deck, cards: [{ card_id, quantity }] }]. card_id is the
+// same id GET /cards returns, so a client that synced the collection can map deck cards to it.
+function deckCards(deckId) {
+  return db.prepare('SELECT card_id, SUM(quantity) as quantity FROM deck_cards WHERE deck_id = ? GROUP BY card_id').all(deckId);
+}
+
+router.get('/decks', (req, res) => {
+  const decks = db.prepare('SELECT * FROM decks WHERE user_id = ? ORDER BY updated_at DESC').all(req.apiUserId);
+  res.json(decks.map((d) => ({ ...d, cards: deckCards(d.id) })));
+});
+
+router.get('/decks/:id', (req, res) => {
+  const deck = db.prepare('SELECT * FROM decks WHERE id = ? AND user_id = ?').get(req.params.id, req.apiUserId);
+  if (!deck) return res.status(404).json({ error: 'not found' });
+  res.json({ ...deck, cards: deckCards(deck.id) });
+});
+
 module.exports = router;
