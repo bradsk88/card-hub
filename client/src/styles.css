@@ -356,6 +356,20 @@ input[type="checkbox"] { width: auto; }
   padding: 2px 5px;
   border-radius: 4px;
 }
+.deck-card-stepper {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.deck-card-thumb:hover .deck-card-stepper,
+.deck-card-stepper:focus-within { opacity: 1; }
+@media (hover: none) { .deck-card-stepper { opacity: 1; } }
+.qty-stepper { white-space: nowrap; }
+.qty-stepper span { display: inline-block; min-width: 2ch; text-align: center; margin: 0 0.35rem; }
 
 .lightbox-3d-card {
   animation: lightboxPopIn 0.4s ease-out;

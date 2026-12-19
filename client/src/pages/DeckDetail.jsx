@@ -28,6 +28,12 @@ export default function DeckDetail() {
     load();
   }
 
+  async function handleQuantity(e, c, quantity) {
+    e.stopPropagation();   // the grid thumb behind the button opens the lightbox
+    await api.setDeckCardQuantity(id, c.deck_card_id, quantity);
+    load();
+  }
+
   async function handleRemove(deckCardId) {
     await api.removeCardFromDeck(id, deckCardId);
     load();
@@ -91,6 +97,10 @@ export default function DeckDetail() {
               <div key={c.deck_card_id} className="deck-card-thumb" onClick={() => openLightbox(c)}>
                 {c.image && <img src={c.image} alt={c.player_or_character || c.set_name} loading="lazy" />}
                 {c.deck_quantity > 1 && <span className="deck-card-qty">×{c.deck_quantity}</span>}
+                <div className="deck-card-stepper">
+                  <button className="btn small" title="−1" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
+                  <button className="btn small" title="+1" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
+                </div>
               </div>
             ))}
           </div>
@@ -118,7 +128,11 @@ export default function DeckDetail() {
               <td><Link to={`/collection/${c.id}`}>{c.player_or_character || c.set_name}</Link></td>
               <td>{c.set_name}</td>
               <td>{c.year}</td>
-              <td>{c.deck_quantity}</td>
+              <td className="qty-stepper">
+                <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
+                <span>{c.deck_quantity}</span>
+                <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
+              </td>
               <td>{c.current_value != null ? `$${Number(c.current_value).toFixed(2)}` : ''}</td>
               <td><button className="btn small danger" onClick={() => handleRemove(c.deck_card_id)}>{t('btn_remove')}</button></td>
             </tr>
