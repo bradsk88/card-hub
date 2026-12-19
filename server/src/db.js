@@ -60,6 +60,8 @@ addColumnsIfMissing('card_sets', { user_id: 'INTEGER REFERENCES users(id) ON DEL
 addColumnsIfMissing('decks', { user_id: 'INTEGER REFERENCES users(id) ON DELETE CASCADE' });
 addColumnsIfMissing('ebay_watches', { user_id: 'INTEGER REFERENCES users(id) ON DELETE CASCADE' });
 addColumnsIfMissing('portfolio_snapshots', { user_id: 'INTEGER REFERENCES users(id) ON DELETE CASCADE' });
+// API tokens are read-only unless this is set (Settings -> Personal API Token -> "Can edit decks")
+addColumnsIfMissing('api_tokens', { can_edit_decks: 'INTEGER NOT NULL DEFAULT 0' });
 
 // Only safe to create after the user_id backfill above - on an upgrade, schema.sql's own
 // CREATE TABLE IF NOT EXISTS is a no-op against the pre-existing cards table, so an index
