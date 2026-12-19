@@ -61,6 +61,9 @@ export default function DeckDetail() {
   }
 
   const cardsWithImage = deck.cards.filter((c) => c.image);
+  // Copies in hand: owned or listed (not yet sold); wanted/sold/archived count as none
+  const ownedCopies = (c) => (['owned', 'listed'].includes(c.status) ? c.quantity || 0 : 0);
+  const overOwned = deck.cards.filter((c) => c.deck_quantity > ownedCopies(c));
 
   return (
     <div>
@@ -82,6 +85,11 @@ export default function DeckDetail() {
             <div className="stat-value">${totalValue.toFixed(2)}</div>
           </div>
         </div>
+        {overOwned.length > 0 && (
+          <p className="deck-warning">
+            ⚠ {t('deck_over_owned')} {overOwned.map((c) => `${c.player_or_character || c.set_name} (${c.deck_quantity}/${ownedCopies(c)})`).join(', ')}
+          </p>
+        )}
         {Object.keys(byCategory).length > 0 && (
           <p className="hint-text" style={{ marginTop: '0.5rem' }}>
             {t('deck_summary_by_category')}: {Object.entries(byCategory).map(([cat, n]) => `${cat} (${n})`).join(', ')}
@@ -94,9 +102,10 @@ export default function DeckDetail() {
           <h2>Deck Visual</h2>
           <div className="deck-card-grid">
             {cardsWithImage.map((c) => (
-              <div key={c.deck_card_id} className="deck-card-thumb" onClick={() => openLightbox(c)}>
+              <div key={c.deck_card_id} className={`deck-card-thumb${c.deck_quantity > ownedCopies(c) ? ' over-owned' : ''}`} onClick={() => openLightbox(c)}>
                 {c.image && <img src={c.image} alt={c.player_or_character || c.set_name} loading="lazy" />}
                 {c.deck_quantity > 1 && <span className="deck-card-qty">×{c.deck_quantity}</span>}
+                {c.deck_quantity > ownedCopies(c) && <span className="deck-card-short">{t('deck_own')} {ownedCopies(c)}</span>}
                 <div className="deck-card-stepper">
                   <button className="btn small" title="−1" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
                   <button className="btn small" title="+1" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
@@ -131,6 +140,7 @@ export default function DeckDetail() {
               <td className="qty-stepper">
                 <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
                 <span>{c.deck_quantity}</span>
+                {c.deck_quantity > ownedCopies(c) && <span className="deck-card-short inline">{t('deck_own')} {ownedCopies(c)}</span>}
                 <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
               </td>
               <td>{c.current_value != null ? `$${Number(c.current_value).toFixed(2)}` : ''}</td>

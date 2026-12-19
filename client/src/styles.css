@@ -368,6 +368,20 @@ input[type="checkbox"] { width: auto; }
 .deck-card-thumb:hover .deck-card-stepper,
 .deck-card-stepper:focus-within { opacity: 1; }
 @media (hover: none) { .deck-card-stepper { opacity: 1; } }
+.deck-card-thumb.over-owned { border: 2px solid #d9a03f; }
+.deck-card-short {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: #d9a03f;
+  color: #111;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.deck-card-short.inline { position: static; margin-left: 0.25rem; }
+.deck-warning { margin-top: 0.5rem; color: #b7791f; font-size: 0.9rem; }
 .qty-stepper { white-space: nowrap; }
 .qty-stepper span { display: inline-block; min-width: 2ch; text-align: center; margin: 0 0.35rem; }
 
