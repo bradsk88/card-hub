@@ -66,7 +66,7 @@ A self-hosted trading card / sports card collection manager modeled after [Ludex
 - Adding a card that matches an existing entry's set + number (or player/character) warns you before creating a second row, so accidental double-entries are easier to catch — you can still proceed on purpose (e.g. a genuine second copy).
 
 **Personal API Token**
-- Settings → Personal API Token: generate a read-only bearer token for your own scripts/dashboards outside the browser (`GET /api/v1/cards`, `/api/v1/cards/:id`, `/api/v1/decks`, `/api/v1/decks/:id`, `/api/v1/dashboard`). No session/cookie needed — just an `Authorization: Bearer <token>` header (or `?token=`).
+- Settings → Personal API Token: generate a read-only bearer token for your own scripts/dashboards outside the browser (`GET /api/v1/cards`, `/api/v1/cards/:id`, `/api/v1/decks`, `/api/v1/decks/:id`, `/api/v1/dashboard`; each card has `image`, its photo as a path under `/images`, or null). No session/cookie needed — just an `Authorization: Bearer <token>` header (or `?token=`).
 
 **Trades**
 - A simple ledger for cards traded with other collectors (no money involved) — separate from Sales, which assumes a cash transaction. Trading a card away reduces its quantity, same as a sale.

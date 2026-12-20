@@ -29,6 +29,16 @@ function requireDeckWrite(req, res, next) {
 
 router.use(requireApiToken);
 
+// Each card's photo (its first front image, else its first image) as a path under /images, or null
+function withImages(cards) {
+  if (!cards.length) return cards;
+  const rows = db.prepare(`SELECT card_id, filename FROM card_images WHERE card_id IN (${cards.map(() => '?').join(',')})
+    ORDER BY CASE side WHEN 'front' THEN 0 ELSE 1 END, id`).all(...cards.map((c) => c.id));
+  const first = {};
+  for (const r of rows) if (!(r.card_id in first)) first[r.card_id] = `/images/${r.filename}`;
+  return cards.map((c) => ({ ...c, image: first[c.id] || null }));
+}
+
 router.get('/cards', (req, res) => {
   const { q, category, status, limit = 500, offset = 0 } = req.query;
   const where = ['user_id = @userId'];
@@ -39,13 +49,13 @@ router.get('/cards', (req, res) => {
   params.limit = Number(limit);
   params.offset = Number(offset);
   const sql = `SELECT * FROM cards WHERE ${where.join(' AND ')} ORDER BY updated_at DESC LIMIT @limit OFFSET @offset`;
-  res.json(db.prepare(sql).all(params));
+  res.json(withImages(db.prepare(sql).all(params)));
 });
 
 router.get('/cards/:id', (req, res) => {
   const card = db.prepare('SELECT * FROM cards WHERE id = ? AND user_id = ?').get(req.params.id, req.apiUserId);
   if (!card) return res.status(404).json({ error: 'not found' });
-  res.json(card);
+  res.json(withImages([card])[0]);
 });
 
 router.get('/dashboard', (req, res) => {
