@@ -2,7 +2,8 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
-const { db, DATA_DIR, logAudit } = require('../db');
+const archiver = require('archiver');
+const { db, DATA_DIR, IMAGES_DIR, logAudit } = require('../db');
 const { BACKUPS_DIR, listBackups, takeBackup } = require('../lib/backupJob');
 
 const router = express.Router();
@@ -30,6 +31,17 @@ router.post('/', async (req, res) => {
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// The database backups hold no photos: every card photo in DATA_DIR/images as one zip (stored, not recompressed)
+router.get('/photos.zip', (req, res) => {
+  res.attachment(`cardhub-photos-${new Date().toISOString().slice(0, 10)}.zip`);
+  const zip = archiver('zip', { store: true });
+  zip.on('error', (e) => res.destroy(e));
+  zip.pipe(res);
+  zip.directory(IMAGES_DIR, 'images');
+  zip.finalize();
+  logAudit({ userId: req.session.userId, action: 'create', entityType: 'backup', details: 'photos.zip' });
 });
 
 function safeBackupPath(filename) {

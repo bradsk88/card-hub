@@ -393,6 +393,7 @@ export default function Settings() {
           </div>
           <div className="cta-row">
             <button className="btn" onClick={handleTakeBackup} disabled={backupBusy}>{backupBusy ? 'Backing up...' : 'Take Backup Now'}</button>
+            <a className="btn" href="/api/backups/photos.zip" title="Card photos aren't in the database backups">Download photos</a>
           </div>
           {backupMsg && <p className={backupMsg.ok ? 'hint-text' : 'error-text'}>{backupMsg.text}</p>}
 
