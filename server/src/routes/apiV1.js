@@ -95,10 +95,10 @@ router.get('/decks/:id', (req, res) => {
 // --- Deck writes (tokens with can_edit_decks) --------------------------------------------
 
 router.post('/decks', requireDeckWrite, (req, res) => {
-  const { name, sport_or_game = null, notes = null } = req.body || {};
+  const { name, sport_or_game = null, notes = null, published_from = null } = req.body || {};
   if (!name) return res.status(400).json({ error: 'name required' });
-  const info = db.prepare("INSERT INTO decks (user_id, name, category, sport_or_game, notes) VALUES (?, ?, 'tcg', ?, ?)")
-    .run(req.apiUserId, name, sport_or_game, notes);
+  const info = db.prepare("INSERT INTO decks (user_id, name, category, sport_or_game, notes, published_from) VALUES (?, ?, 'tcg', ?, ?, ?)")
+    .run(req.apiUserId, name, sport_or_game, notes, published_from);
   logAudit({ userId: req.apiUserId, action: 'create', entityType: 'deck', entityId: info.lastInsertRowid, details: `${name} (API)` });
   const deck = db.prepare('SELECT * FROM decks WHERE id = ?').get(info.lastInsertRowid);
   res.status(201).json({ ...deck, cards: [] });
@@ -123,13 +123,14 @@ function wantedCardId(userId, w) {
 
 // Replace a deck's name/notes (if given) and its whole card list:
 //   { name?, notes?, cards: [{ card_id, quantity }], wanted: [{ name, set_name, card_number, sport_or_game, quantity }],
-//     expected_updated_at? }
+//     expected_updated_at?, published_from? }
+// published_from (e.g. "the deck tester") makes the deck a read-only copy in card-hub; null makes it editable again.
 // cards are the user's own card rows; wanted entries become (or reuse) wanted card rows and go in the deck too.
 // If expected_updated_at is given and the deck has changed since, nothing is written: 409 with the current deck.
 router.put('/decks/:id', requireDeckWrite, (req, res) => {
   const deck = db.prepare('SELECT * FROM decks WHERE id = ? AND user_id = ?').get(req.params.id, req.apiUserId);
   if (!deck) return res.status(404).json({ error: 'not found' });
-  const { name, notes, cards = [], wanted = [], expected_updated_at } = req.body || {};
+  const { name, notes, cards = [], wanted = [], expected_updated_at, published_from } = req.body || {};
   if (!Array.isArray(cards) || !Array.isArray(wanted)) return res.status(400).json({ error: 'cards and wanted must be arrays' });
   if (expected_updated_at && expected_updated_at !== deck.updated_at) {
     return res.status(409).json({ error: 'deck changed in card-hub since you last synced it', deck: { ...deck, cards: deckCards(deck.id) } });
@@ -155,7 +156,8 @@ router.put('/decks/:id', requireDeckWrite, (req, res) => {
     const ins = db.prepare('INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)');
     for (const [id, q] of qty) ins.run(deck.id, id, q);
     const fields = { name: name ?? deck.name, notes: notes === undefined ? deck.notes : notes };
-    db.prepare(`UPDATE decks SET name = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`).run(fields.name, fields.notes, deck.id);
+    db.prepare(`UPDATE decks SET name = ?, notes = ?, published_from = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(fields.name, fields.notes, published_from === undefined ? deck.published_from : published_from, deck.id);
     dropUnusedDeckWants(req.apiUserId);
     return added;
   });
@@ -164,6 +166,18 @@ router.put('/decks/:id', requireDeckWrite, (req, res) => {
     details: `cards replaced over the API (${cards.length} owned, ${wanted.length} wanted)` });
   const updated = db.prepare('SELECT * FROM decks WHERE id = ?').get(deck.id);
   res.json({ ...updated, cards: deckCards(deck.id), wanted_added: wantedAdded });
+});
+
+// The deck's deck-made wanted cards (ones it uses that the user doesn't own) go on the user's Want List, noted with the
+// deck's name; they then stay when no deck uses them. -> { moved, deck }
+router.post('/decks/:id/want-missing', requireDeckWrite, (req, res) => {
+  const deck = db.prepare('SELECT * FROM decks WHERE id = ? AND user_id = ?').get(req.params.id, req.apiUserId);
+  if (!deck) return res.status(404).json({ error: 'not found' });
+  const { changes } = db.prepare(`UPDATE cards SET want_source = NULL, notes = ?, updated_at = datetime('now')
+    WHERE user_id = ? AND status = 'wanted' AND want_source = 'deck' AND id IN (SELECT card_id FROM deck_cards WHERE deck_id = ?)`)
+    .run(`Wanted for deck ${deck.name}`, req.apiUserId, deck.id);
+  logAudit({ userId: req.apiUserId, action: 'update', entityType: 'deck', entityId: deck.id, details: `${changes} missing cards to the Want List (API)` });
+  res.json({ moved: changes, deck: { ...deck, cards: deckCards(deck.id) } });
 });
 
 // --- Collection writes (tokens with can_edit_collection) ---------------------------------

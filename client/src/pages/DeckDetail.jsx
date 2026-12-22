@@ -64,6 +64,7 @@ export default function DeckDetail() {
   // Copies in hand: owned or listed (not yet sold); wanted/sold/archived count as none
   const ownedCopies = (c) => (['owned', 'listed'].includes(c.status) ? c.quantity || 0 : 0);
   const overOwned = deck.cards.filter((c) => c.deck_quantity > ownedCopies(c));
+  const readOnly = !!deck.published_from;   // a copy of a deck edited in another app (the deck tester)
 
   return (
     <div>
@@ -72,6 +73,7 @@ export default function DeckDetail() {
         <Link className="btn" to="/decks">{t('decks_all')}</Link>
       </div>
       <p className="hint-text">{deck.category} {deck.sport_or_game ? `· ${deck.sport_or_game}` : ''}</p>
+      {readOnly && <p className="hint-text">{t('deck_published_from')} {deck.published_from}</p>}
 
       <section className="panel">
         <h2>{t('deck_summary_title')}</h2>
@@ -106,17 +108,17 @@ export default function DeckDetail() {
                 {c.image && <img src={c.image} alt={c.player_or_character || c.set_name} loading="lazy" />}
                 {c.deck_quantity > 1 && <span className="deck-card-qty">×{c.deck_quantity}</span>}
                 {c.deck_quantity > ownedCopies(c) && <span className="deck-card-short">{t('deck_own')} {ownedCopies(c)}</span>}
-                <div className="deck-card-stepper">
+                {!readOnly && <div className="deck-card-stepper">
                   <button className="btn small" title="−1" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
                   <button className="btn small" title="+1" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
-                </div>
+                </div>}
               </div>
             ))}
           </div>
         </section>
       )}
 
-      <section className="panel">
+      {!readOnly && <section className="panel">
         <h2>{t('decks_add_a_card')}</h2>
         <form className="filter-bar" onSubmit={handleAdd}>
           <select value={addCardId} onChange={(e) => setAddCardId(e.target.value)}>
@@ -127,7 +129,7 @@ export default function DeckDetail() {
           </select>
           <button className="btn primary" type="submit">{t('btn_add')}</button>
         </form>
-      </section>
+      </section>}
 
       <table className="data-table">
         <thead><tr><th>{t('collection_col_player')}</th><th>{t('collection_col_set')}</th><th>{t('collection_col_year')}</th><th>{t('decks_qty_in_deck')}</th><th>{t('collection_col_value')}</th><th></th></tr></thead>
@@ -138,13 +140,13 @@ export default function DeckDetail() {
               <td>{c.set_name}</td>
               <td>{c.year}</td>
               <td className="qty-stepper">
-                <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>
+                {!readOnly && <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity - 1)}>−</button>}
                 <span>{c.deck_quantity}</span>
                 {c.deck_quantity > ownedCopies(c) && <span className="deck-card-short inline">{t('deck_own')} {ownedCopies(c)}</span>}
-                <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>
+                {!readOnly && <button className="btn small" onClick={(e) => handleQuantity(e, c, c.deck_quantity + 1)}>+</button>}
               </td>
               <td>{c.current_value != null ? `$${Number(c.current_value).toFixed(2)}` : ''}</td>
-              <td><button className="btn small danger" onClick={() => handleRemove(c.deck_card_id)}>{t('btn_remove')}</button></td>
+              <td>{!readOnly && <button className="btn small danger" onClick={() => handleRemove(c.deck_card_id)}>{t('btn_remove')}</button>}</td>
             </tr>
           ))}
           {deck.cards.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2rem' }}>{t('decks_none_in_deck')}</td></tr>}

@@ -72,7 +72,7 @@ const DICTIONARY = {
     decks_title: 'Decks & Binders', decks_hint: "Group cards from your collection into a named list — a deck you play, or a binder page you're curating.",
     decks_new: 'New Deck', decks_name: 'Name', decks_create: 'Create Deck', decks_confirm_delete: 'Delete this deck? (cards themselves are not affected)',
     decks_none: 'No decks yet.', decks_card_count: 'card(s)', decks_all: '← All Decks', decks_add_a_card: 'Add a Card',
-    decks_select_from_collection: 'Select a card from your collection...', decks_qty_in_deck: 'Qty in Deck', deck_own: 'own', deck_over_owned: 'More copies than you own:', btn_remove: 'Remove',
+    decks_select_from_collection: 'Select a card from your collection...', decks_qty_in_deck: 'Qty in Deck', deck_own: 'own', deck_over_owned: 'More copies than you own:', deck_published_from: 'Read-only: edit it in', btn_remove: 'Remove',
     decks_none_in_deck: 'No cards in this deck yet',
 
     want_list_title: 'Want List', want_list_share: '🔗 Share Want List', want_list_add: '+ Add Wanted Card',
@@ -193,7 +193,7 @@ const DICTIONARY = {
     decks_title: 'Mazos y Álbumes', decks_hint: 'Agrupa cartas de tu colección en una lista con nombre — un mazo que juegas, o una página de álbum que estás organizando.',
     decks_new: 'Nuevo Mazo', decks_name: 'Nombre', decks_create: 'Crear Mazo', decks_confirm_delete: '¿Eliminar este mazo? (las cartas no se ven afectadas)',
     decks_none: 'Aún no hay mazos.', decks_card_count: 'carta(s)', decks_all: '← Todos los Mazos', decks_add_a_card: 'Añadir una Carta',
-    decks_select_from_collection: 'Selecciona una carta de tu colección...', decks_qty_in_deck: 'Cant. en el Mazo', deck_own: 'tienes', deck_over_owned: 'Más copias de las que tienes:', btn_remove: 'Quitar',
+    decks_select_from_collection: 'Selecciona una carta de tu colección...', decks_qty_in_deck: 'Cant. en el Mazo', deck_own: 'tienes', deck_over_owned: 'Más copias de las que tienes:', deck_published_from: 'Solo lectura: edítalo en', btn_remove: 'Quitar',
     decks_none_in_deck: 'Aún no hay cartas en este mazo',
 
     want_list_title: 'Lista de Deseos', want_list_share: '🔗 Compartir Lista de Deseos', want_list_add: '+ Añadir Carta Deseada',
@@ -314,7 +314,7 @@ const DICTIONARY = {
     decks_title: 'Decks et Classeurs', decks_hint: "Regroupez des cartes de votre collection dans une liste nommée — un deck que vous jouez, ou une page de classeur que vous organisez.",
     decks_new: 'Nouveau Deck', decks_name: 'Nom', decks_create: 'Créer le Deck', decks_confirm_delete: 'Supprimer ce deck ? (les cartes elles-mêmes ne sont pas affectées)',
     decks_none: 'Aucun deck pour le moment.', decks_card_count: 'carte(s)', decks_all: '← Tous les Decks', decks_add_a_card: 'Ajouter une Carte',
-    decks_select_from_collection: 'Sélectionner une carte de votre collection...', decks_qty_in_deck: 'Qté dans le Deck', deck_own: 'possédé', deck_over_owned: 'Plus d\'exemplaires que vous n\'en possédez :', btn_remove: 'Retirer',
+    decks_select_from_collection: 'Sélectionner une carte de votre collection...', decks_qty_in_deck: 'Qté dans le Deck', deck_own: 'possédé', deck_over_owned: 'Plus d\'exemplaires que vous n\'en possédez :', deck_published_from: 'Lecture seule : modifiez-le dans', btn_remove: 'Retirer',
     decks_none_in_deck: 'Aucune carte dans ce deck pour le moment',
 
     want_list_title: 'Liste de Souhaits', want_list_share: '🔗 Partager la Liste de Souhaits', want_list_add: '+ Ajouter une Carte Recherchée',

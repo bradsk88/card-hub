@@ -7,6 +7,14 @@ function ownedDeck(id, userId) {
   return db.prepare('SELECT * FROM decks WHERE id = ? AND user_id = ?').get(id, userId);
 }
 
+// A published deck is a copy of one edited elsewhere: 403 with where to edit it, else the deck (or a 404 sent)
+function editableDeck(req, res) {
+  const deck = ownedDeck(req.params.id, req.session.userId);
+  if (!deck) { res.status(404).json({ error: 'not found' }); return null; }
+  if (deck.published_from) { res.status(403).json({ error: `Published from ${deck.published_from}: edit it there` }); return null; }
+  return deck;
+}
+
 router.get('/', (req, res) => {
   const decks = db.prepare('SELECT * FROM decks WHERE user_id = ? ORDER BY updated_at DESC').all(req.session.userId);
   const withCounts = decks.map((d) => {
@@ -44,7 +52,7 @@ router.post('/', (req, res) => {
 });
 
 router.put('/:id', (req, res) => {
-  if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
+  if (!editableDeck(req, res)) return;
   const fields = ['name', 'category', 'sport_or_game', 'notes'];
   const data = {};
   for (const f of fields) if (f in req.body) data[f] = req.body[f];
@@ -63,8 +71,7 @@ router.delete('/:id', (req, res) => {
 });
 
 router.post('/:id/cards', (req, res) => {
-  const deck = ownedDeck(req.params.id, req.session.userId);
-  if (!deck) return res.status(404).json({ error: 'not found' });
+  if (!editableDeck(req, res)) return;
   const { card_id, quantity = 1 } = req.body;
   if (!card_id) return res.status(400).json({ error: 'card_id required' });
   const card = db.prepare('SELECT id FROM cards WHERE id = ? AND user_id = ?').get(card_id, req.session.userId);
@@ -81,7 +88,7 @@ router.post('/:id/cards', (req, res) => {
 
 // Set a card's quantity in the deck; 0 or less removes it.
 router.patch('/:id/cards/:deckCardId', (req, res) => {
-  if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
+  if (!editableDeck(req, res)) return;
   const quantity = Number(req.body.quantity);
   if (!Number.isInteger(quantity)) return res.status(400).json({ error: 'quantity must be an integer' });
   const row = db.prepare('SELECT id FROM deck_cards WHERE id = ? AND deck_id = ?').get(req.params.deckCardId, req.params.id);
@@ -93,7 +100,7 @@ router.patch('/:id/cards/:deckCardId', (req, res) => {
 });
 
 router.delete('/:id/cards/:deckCardId', (req, res) => {
-  if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
+  if (!editableDeck(req, res)) return;
   db.prepare('DELETE FROM deck_cards WHERE id = ? AND deck_id = ?').run(req.params.deckCardId, req.params.id);
   dropUnusedDeckWants(req.session.userId);
   res.status(204).end();

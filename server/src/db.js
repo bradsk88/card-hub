@@ -68,6 +68,9 @@ addColumnsIfMissing('api_tokens', { can_edit_collection: 'INTEGER NOT NULL DEFAU
 // matched back from name/set/number. want_source 'deck': a wanted row a pushed deck made for a card it uses that the
 // user doesn't own - kept so the deck can list it, but not on the Want List, its share link or trade matching
 addColumnsIfMissing('cards', { tcgdex_id: 'TEXT', want_source: 'TEXT' });
+// published_from: the app a deck is a read-only copy of ("the deck tester"); it's edited there and pushed here, so
+// card-hub's own deck page and routes don't change it (deleting it is still allowed)
+addColumnsIfMissing('decks', { published_from: 'TEXT' });
 
 // Only safe to create after the user_id backfill above - on an upgrade, schema.sql's own
 // CREATE TABLE IF NOT EXISTS is a no-op against the pre-existing cards table, so an index
