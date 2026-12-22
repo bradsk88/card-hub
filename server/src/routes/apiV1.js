@@ -1,12 +1,12 @@
 const express = require('express');
-const { db, logAudit } = require('../db');
+const { db, logAudit, dropUnusedDeckWants } = require('../db');
 
 const router = express.Router();
 
 // A small API for scripts/dashboards outside the browser, gated by a personal bearer token
 // (Settings -> Personal API Token) instead of the session cookie the rest of the app uses.
-// Read-only by default, to keep the blast radius of a leaked token small. The only writes are
-// the deck endpoints at the bottom, and only for tokens with "Can edit decks" turned on.
+// Read-only by default, to keep the blast radius of a leaked token small. The only writes are the deck endpoints, for
+// tokens with "Can edit decks" turned on, and POST /cards/adjust, for tokens with "Can edit collection".
 function requireApiToken(req, res, next) {
   const header = req.headers.authorization || '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -17,6 +17,14 @@ function requireApiToken(req, res, next) {
   db.prepare(`UPDATE api_tokens SET last_used_at = datetime('now') WHERE id = ?`).run(row.id);
   req.apiUserId = row.user_id;
   req.apiCanEditDecks = !!row.can_edit_decks;
+  req.apiCanEditCollection = !!row.can_edit_collection;
+  next();
+}
+
+function requireCollectionWrite(req, res, next) {
+  if (!req.apiCanEditCollection) {
+    return res.status(403).json({ error: 'This API token can\'t change your collection. Turn on "Can edit collection" for it in Settings -> Personal API Token.' });
+  }
   next();
 }
 
@@ -97,7 +105,8 @@ router.post('/decks', requireDeckWrite, (req, res) => {
 });
 
 // A wanted card row for a card the deck uses but the user doesn't own; an existing wanted row
-// for the same card is reused, so pushing the same deck twice doesn't pile up duplicates.
+// for the same card is reused, so pushing the same deck twice doesn't pile up duplicates. A new one is deck-made
+// (want_source 'deck'): the deck lists it, the Want List doesn't, and it goes once no deck uses it.
 function wantedCardId(userId, w) {
   const same = db.prepare(`SELECT id, quantity FROM cards WHERE user_id = ? AND status = 'wanted' AND category = 'tcg'
     AND COALESCE(sport_or_game, '') = ? AND COALESCE(player_or_character, '') = ? AND COALESCE(set_name, '') = ?
@@ -108,7 +117,7 @@ function wantedCardId(userId, w) {
     return same.id;
   }
   return db.prepare(`INSERT INTO cards (user_id, category, sport_or_game, player_or_character, team_or_set, set_name, card_number,
-    quantity, status, notes) VALUES (?, 'tcg', ?, ?, ?, ?, ?, ?, 'wanted', 'Added by a deck pushed over the API')`)
+    quantity, status, want_source, notes) VALUES (?, 'tcg', ?, ?, ?, ?, ?, ?, 'wanted', 'deck', 'Added by a deck pushed over the API')`)
     .run(userId, w.sport_or_game || null, w.name, w.set_name || null, w.set_name || null, w.card_number || null, qty).lastInsertRowid;
 }
 
@@ -147,6 +156,7 @@ router.put('/decks/:id', requireDeckWrite, (req, res) => {
     for (const [id, q] of qty) ins.run(deck.id, id, q);
     const fields = { name: name ?? deck.name, notes: notes === undefined ? deck.notes : notes };
     db.prepare(`UPDATE decks SET name = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`).run(fields.name, fields.notes, deck.id);
+    dropUnusedDeckWants(req.apiUserId);
     return added;
   });
   const wantedAdded = write();
@@ -154,6 +164,57 @@ router.put('/decks/:id', requireDeckWrite, (req, res) => {
     details: `cards replaced over the API (${cards.length} owned, ${wanted.length} wanted)` });
   const updated = db.prepare('SELECT * FROM decks WHERE id = ?').get(deck.id);
   res.json({ ...updated, cards: deckCards(deck.id), wanted_added: wantedAdded });
+});
+
+// --- Collection writes (tokens with can_edit_collection) ---------------------------------
+
+// One more or one fewer owned copy of a printing: { delta: 1 | -1, name, set_name?, card_number?, sport_or_game?, tcgdex_id? }
+// Rows match by tcgdex_id, else by name/set/number on a row with no tcgdex_id (which then gets it).
+// +1: an ungraded, unlisted, unconsigned owned row of it gains a copy; else a wanted row of it becomes owned (one copy
+// splits off if it wants more); else its archived row comes back; else a new owned row. -1: the plain owned row with the most copies loses one, and its
+// last copy is archived rather than deleted, so its photos, values and history stay. Graded, listed and consigned
+// copies are never changed here. -> { action, card } (card with image); 404 for a -1 with no plain owned copy.
+router.post('/cards/adjust', requireCollectionWrite, (req, res) => {
+  const { delta, name, set_name = null, card_number = null, sport_or_game = null, tcgdex_id = null } = req.body || {};
+  if (delta !== 1 && delta !== -1) return res.status(400).json({ error: 'delta must be 1 or -1' });
+  if (!name) return res.status(400).json({ error: 'name required' });
+  const p = { u: req.apiUserId, tid: tcgdex_id || null, name, set: set_name || '', num: card_number || '' };
+  const match = `user_id = @u AND category = 'tcg' AND (tcgdex_id = @tid OR (tcgdex_id IS NULL
+    AND COALESCE(player_or_character, '') = @name AND COALESCE(set_name, '') = @set AND COALESCE(card_number, '') = @num))`;
+  const plain = `status = 'owned' AND is_graded = 0 AND is_consigned = 0`;
+  const touch = (id, sql, args = {}) => db.prepare(`UPDATE cards SET ${sql}, tcgdex_id = COALESCE(tcgdex_id, @tid),
+    updated_at = datetime('now') WHERE id = @id`).run({ ...args, id, tid: p.tid });
+  const run = db.transaction(() => {
+    const own = db.prepare(`SELECT * FROM cards WHERE ${match} AND ${plain} ORDER BY quantity DESC, id LIMIT 1`).get(p);
+    if (delta === -1) {
+      if (!own) return null;
+      if (own.quantity > 1) { touch(own.id, 'quantity = quantity - 1'); return { action: 'removed', id: own.id }; }
+      touch(own.id, "status = 'archived'");
+      return { action: 'archived', id: own.id };
+    }
+    if (own) { touch(own.id, 'quantity = quantity + 1'); return { action: 'added', id: own.id }; }
+    const want = db.prepare(`SELECT * FROM cards WHERE ${match} AND status = 'wanted' ORDER BY want_source IS NULL DESC, id LIMIT 1`).get(p);
+    if (want && want.quantity <= 1) {
+      touch(want.id, "status = 'owned', want_source = NULL, quantity = 1");
+      return { action: 'wanted_now_owned', id: want.id };
+    }
+    if (want) touch(want.id, 'quantity = quantity - 1');
+    const gone = !want && db.prepare(`SELECT * FROM cards WHERE ${match} AND status = 'archived' AND is_graded = 0
+      ORDER BY updated_at DESC LIMIT 1`).get(p);
+    if (gone) {               // a -1 then +1 (or a card back from a trade) brings back the same row, photos and all
+      touch(gone.id, "status = 'owned', quantity = 1");
+      return { action: 'restored', id: gone.id };
+    }
+    const id = db.prepare(`INSERT INTO cards (user_id, category, sport_or_game, player_or_character, team_or_set, set_name,
+      card_number, quantity, status, tcgdex_id, notes) VALUES (@u, 'tcg', @game, @name, @setOrNull, @setOrNull, @numOrNull, 1,
+      'owned', @tid, 'Added from a deck builder over the API')`).run({ ...p, game: sport_or_game, setOrNull: set_name || null,
+      numOrNull: card_number || null }).lastInsertRowid;
+    return { action: 'added_new', id: Number(id) };
+  });
+  const done = run();
+  if (!done) return res.status(404).json({ error: `no plain owned copy of ${name} to remove (graded, listed and consigned copies are changed in card-hub)` });
+  logAudit({ userId: req.apiUserId, action: 'update', entityType: 'card', entityId: done.id, details: `${done.action} 1 over the API` });
+  res.json({ action: done.action, card: withImages([db.prepare('SELECT * FROM cards WHERE id = ?').get(done.id)])[0] });
 });
 
 module.exports = router;

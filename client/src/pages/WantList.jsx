@@ -9,7 +9,8 @@ export default function WantList() {
   const [shareUrl, setShareUrl] = useState(null);
 
   function load() {
-    api.listCards({ status: 'wanted', limit: 1000 }).then((r) => setRows(r.rows));
+    // A row a pushed deck made for a card it uses (want_source 'deck') isn't one you asked for: not listed or shared
+    api.listCards({ status: 'wanted', limit: 1000 }).then((r) => setRows(r.rows.filter((c) => !c.want_source)));
   }
   useEffect(load, []);
 

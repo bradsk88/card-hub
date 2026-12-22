@@ -51,7 +51,7 @@ router.post('/', async (req, res) => {
     ourCards = db.prepare(`SELECT * FROM cards WHERE for_trade = 1 AND status != 'sold' AND user_id = ?`).all(req.session.userId);
     direction = 'you_have_what_they_want';
   } else {
-    ourCards = db.prepare(`SELECT * FROM cards WHERE status = 'wanted' AND user_id = ?`).all(req.session.userId);
+    ourCards = db.prepare(`SELECT * FROM cards WHERE status = 'wanted' AND want_source IS NULL AND user_id = ?`).all(req.session.userId);
     direction = 'they_have_what_you_want';
   }
 

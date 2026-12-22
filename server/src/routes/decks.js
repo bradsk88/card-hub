@@ -1,5 +1,5 @@
 const express = require('express');
-const { db, logAudit } = require('../db');
+const { db, logAudit, dropUnusedDeckWants } = require('../db');
 
 const router = express.Router();
 
@@ -58,6 +58,7 @@ router.put('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
   if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
   db.prepare('DELETE FROM decks WHERE id = ?').run(req.params.id);
+  dropUnusedDeckWants(req.session.userId);
   res.status(204).end();
 });
 
@@ -94,6 +95,7 @@ router.patch('/:id/cards/:deckCardId', (req, res) => {
 router.delete('/:id/cards/:deckCardId', (req, res) => {
   if (!ownedDeck(req.params.id, req.session.userId)) return res.status(404).json({ error: 'not found' });
   db.prepare('DELETE FROM deck_cards WHERE id = ? AND deck_id = ?').run(req.params.deckCardId, req.params.id);
+  dropUnusedDeckWants(req.session.userId);
   res.status(204).end();
 });
 

@@ -62,6 +62,12 @@ addColumnsIfMissing('ebay_watches', { user_id: 'INTEGER REFERENCES users(id) ON 
 addColumnsIfMissing('portfolio_snapshots', { user_id: 'INTEGER REFERENCES users(id) ON DELETE CASCADE' });
 // API tokens are read-only unless this is set (Settings -> Personal API Token -> "Can edit decks")
 addColumnsIfMissing('api_tokens', { can_edit_decks: 'INTEGER NOT NULL DEFAULT 0' });
+// ...and "Can edit collection": add or remove owned copies over the API (a deck builder's +1 / -1)
+addColumnsIfMissing('api_tokens', { can_edit_collection: 'INTEGER NOT NULL DEFAULT 0' });
+// tcgdex_id: the exact printing a client that knows it (card-deck-tester) added the row for, so it never has to be
+// matched back from name/set/number. want_source 'deck': a wanted row a pushed deck made for a card it uses that the
+// user doesn't own - kept so the deck can list it, but not on the Want List, its share link or trade matching
+addColumnsIfMissing('cards', { tcgdex_id: 'TEXT', want_source: 'TEXT' });
 
 // Only safe to create after the user_id backfill above - on an upgrade, schema.sql's own
 // CREATE TABLE IF NOT EXISTS is a no-op against the pre-existing cards table, so an index
@@ -91,6 +97,21 @@ if (firstAdmin) {
   }
 }
 
+// Wanted rows made by a pushed deck before want_source existed (their note says so) are deck-made too. Once only, so a
+// row the user later puts on their Want List for real stays there.
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'deck_wants_marked'").get()) {
+  const { changes } = db.prepare(`UPDATE cards SET want_source = 'deck' WHERE status = 'wanted' AND want_source IS NULL
+    AND notes = 'Added by a deck pushed over the API'`).run();
+  db.prepare("INSERT INTO settings (key, value) VALUES ('deck_wants_marked', 'true')").run();
+  if (changes) console.log(`Card-Hub: ${changes} wanted card(s) made by pushed decks moved off the Want List`);
+}
+
+// A deck-made wanted row no deck uses any more (the deck changed or was deleted) goes away
+function dropUnusedDeckWants(userId) {
+  return db.prepare(`DELETE FROM cards WHERE user_id = ? AND status = 'wanted' AND want_source = 'deck'
+    AND id NOT IN (SELECT card_id FROM deck_cards)`).run(userId).changes;
+}
+
 function getSetting(key, fallback = null) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   if (!row) return fallback;
@@ -110,4 +131,4 @@ function logAudit({ userId, username, action, entityType, entityId, details }) {
   `).run(userId || null, username || null, action, entityType, entityId || null, details || null);
 }
 
-module.exports = { db, DATA_DIR, IMAGES_DIR, getSetting, setSetting, logAudit };
+module.exports = { db, DATA_DIR, IMAGES_DIR, getSetting, setSetting, logAudit, dropUnusedDeckWants };

@@ -152,7 +152,8 @@ export const api = {
   },
 
   listApiTokens: () => request('/api-tokens'),
-  createApiToken: (label, canEditDecks = false) => request('/api-tokens', { method: 'POST', body: JSON.stringify({ label, can_edit_decks: canEditDecks }) }),
+  createApiToken: (label, canEditDecks = false, canEditCollection = false) => request('/api-tokens', { method: 'POST',
+    body: JSON.stringify({ label, can_edit_decks: canEditDecks, can_edit_collection: canEditCollection }) }),
   updateApiToken: (id, fields) => request(`/api-tokens/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
   deleteApiToken: (id) => request(`/api-tokens/${id}`, { method: 'DELETE' }),
 

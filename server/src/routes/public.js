@@ -18,7 +18,7 @@ router.get('/share/:token', (req, res) => {
   // resolves against its creator's own cards, never the whole instance.
   let cards;
   if (link.kind === 'wanted') {
-    cards = db.prepare(`SELECT ${SAFE_FIELDS} FROM cards WHERE status = 'wanted' AND user_id = ? ORDER BY player_or_character`).all(link.created_by);
+    cards = db.prepare(`SELECT ${SAFE_FIELDS} FROM cards WHERE status = 'wanted' AND want_source IS NULL AND user_id = ? ORDER BY player_or_character`).all(link.created_by);
   } else if (link.kind === 'for_trade') {
     cards = db.prepare(`SELECT ${SAFE_FIELDS} FROM cards WHERE for_trade = 1 AND status != 'sold' AND user_id = ? ORDER BY player_or_character`).all(link.created_by);
   } else if (link.kind === 'collection') {

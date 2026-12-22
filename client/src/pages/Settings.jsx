@@ -23,6 +23,7 @@ export default function Settings() {
   const [apiTokens, setApiTokens] = useState([]);
   const [newTokenLabel, setNewTokenLabel] = useState('');
   const [newTokenCanEdit, setNewTokenCanEdit] = useState(false);
+  const [newTokenCanEditCollection, setNewTokenCanEditCollection] = useState(false);
 
   function load() {
     api.getSettings().then(setSettings);
@@ -106,14 +107,15 @@ export default function Settings() {
 
   async function handleCreateToken(e) {
     e.preventDefault();
-    await api.createApiToken(newTokenLabel || null, newTokenCanEdit);
+    await api.createApiToken(newTokenLabel || null, newTokenCanEdit, newTokenCanEditCollection);
     setNewTokenLabel('');
     setNewTokenCanEdit(false);
+    setNewTokenCanEditCollection(false);
     api.listApiTokens().then(setApiTokens);
   }
 
-  async function handleToggleTokenEdit(tok) {
-    await api.updateApiToken(tok.id, { can_edit_decks: !tok.can_edit_decks });
+  async function handleToggleTokenEdit(tok, field = 'can_edit_decks') {
+    await api.updateApiToken(tok.id, { [field]: !tok[field] });
     api.listApiTokens().then(setApiTokens);
   }
 
@@ -210,12 +212,12 @@ export default function Settings() {
         <p className="hint-text">
           A token for your own scripts/dashboards outside the browser — no login required, just an
           Authorization header. Scoped to your own account only. Tokens are read-only unless you tick "Can edit decks",
-          which lets the token replace your decks' cards (for a deck builder that syncs back) and add wanted cards for
-          cards a deck uses that you don't own. Anyone holding a token can do what it allows, so treat it like a password. Example: <code>curl -H "Authorization: Bearer &lt;token&gt;" {window.location.origin}/api/v1/cards</code>
+          which lets the token replace your decks' cards (for a deck builder that syncs back), or "Can edit collection"
+          (+1 / −1 one owned copy; graded, listed and consigned copies are left alone). Anyone holding a token can do what it allows, so treat it like a password. Example: <code>curl -H "Authorization: Bearer &lt;token&gt;" {window.location.origin}/api/v1/cards</code>
         </p>
         {apiTokens.length > 0 && (
           <table className="simple-table">
-            <thead><tr><th>Label</th><th>Token</th><th>Can edit decks</th><th>Created</th><th>Last Used</th><th></th></tr></thead>
+            <thead><tr><th>Label</th><th>Token</th><th>Can edit decks</th><th>Can edit collection</th><th>Created</th><th>Last Used</th><th></th></tr></thead>
             <tbody>
               {apiTokens.map((tok) => (
                 <tr key={tok.id}>
@@ -223,6 +225,8 @@ export default function Settings() {
                   <td><code>{tok.token}</code></td>
                   <td><input type="checkbox" checked={!!tok.can_edit_decks} onChange={() => handleToggleTokenEdit(tok)}
                     aria-label={`Let ${tok.label || 'this token'} edit decks`} /></td>
+                  <td><input type="checkbox" checked={!!tok.can_edit_collection} onChange={() => handleToggleTokenEdit(tok, 'can_edit_collection')}
+                    aria-label={`Let ${tok.label || 'this token'} edit your collection`} /></td>
                   <td>{new Date(tok.created_at).toLocaleDateString()}</td>
                   <td>{tok.last_used_at ? new Date(tok.last_used_at).toLocaleString() : 'Never'}</td>
                   <td><button className="btn small danger" onClick={() => handleDeleteToken(tok.id)}>Revoke</button></td>
@@ -236,6 +240,10 @@ export default function Settings() {
           <label className="checkbox-label">
             <input type="checkbox" checked={newTokenCanEdit} onChange={(e) => setNewTokenCanEdit(e.target.checked)} />
             Can edit decks
+          </label>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={newTokenCanEditCollection} onChange={(e) => setNewTokenCanEditCollection(e.target.checked)} />
+            Can edit collection
           </label>
           <button className="btn" type="submit">Generate Token</button>
         </form>
